@@ -17,9 +17,9 @@ public interface ReminderRepository {
     void save(Reminder reminder);
 
     /**
-     * Replaces a stored reminder, for example after it was marked read or unread.
+     * Updates the read flag of an existing reminder, preserving all original reminder details.
      *
-     * @param reminder the reminder with its updated values
+     * @param reminder the stored reminder ID and its updated read flag
      */
     void update(Reminder reminder);
 

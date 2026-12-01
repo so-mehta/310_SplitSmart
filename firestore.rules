@@ -98,7 +98,17 @@ service cloud.firestore {
                          in groupData(request.resource.data.groupId).memberIds
                     && request.resource.data.amountCents > 0
                     && request.resource.data.read == false;
-      // TODO(Somya): read and update rules for viewing reminders and marking them read.
+      // The recipient can reopen reminders across all groups. This also authorizes
+      // recipientId-filtered inbox queries and unread-count aggregation queries.
+      allow get: if signedIn()
+                 && (resource == null || resource.data.recipientId == request.auth.uid);
+      allow list: if signedIn() && resource.data.recipientId == request.auth.uid;
+      // Preserve the original reminder; only its recipient can change a boolean read flag.
+      allow update: if signedIn()
+                    && resource.data.recipientId == request.auth.uid
+                    && request.resource.data.read is bool
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
     }
   }
 }

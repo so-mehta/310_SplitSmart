@@ -6,7 +6,11 @@ import com.google.firebase.firestore.AggregateQuerySnapshot;
 import com.google.firebase.firestore.AggregateSource;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,21 +50,35 @@ public class FirebaseReminderRepository implements ReminderRepository {
         FirebaseTasks.await(reminders.document(reminder.getReminderId()).set(toMap(reminder)));
     }
 
-    // TODO(Somya): implement update, findById and findByRecipient (newest first), and add their
-    //  read and update rules for "reminders" in firestore.rules.
+    /**
+     * Only the read flag is mutable. A field update preserves the original sender, amount,
+     * group snapshot and timestamp, and fails rather than creating a missing reminder.
+     */
     @Override
     public void update(Reminder reminder) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        FirebaseTasks.await(reminders.document(reminder.getReminderId())
+                .update(FIELD_READ, reminder.isRead()));
     }
 
     @Override
     public Reminder findById(String reminderId) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        DocumentSnapshot doc = FirebaseTasks.await(reminders.document(reminderId).get());
+        return doc.exists() ? fromDocument(doc) : null;
     }
 
     @Override
     public List<Reminder> findByRecipient(String recipientId) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        QuerySnapshot result = FirebaseTasks.await(reminders
+                .whereEqualTo(FIELD_RECIPIENT_ID, recipientId).get());
+        List<Reminder> found = new ArrayList<>();
+        for (DocumentSnapshot doc : result.getDocuments()) {
+            found.add(fromDocument(doc));
+        }
+        // Sort the recipient's results locally, like the existing history repositories.
+        // This avoids requiring a composite recipientId/createdAt Firestore index.
+        found.sort(Comparator.comparingLong(Reminder::getCreatedAtMillis).reversed()
+                .thenComparing(Reminder::getReminderId));
+        return found;
     }
 
     /** Asks the server for the count only, so no reminder documents are downloaded. */
@@ -72,6 +90,16 @@ public class FirebaseReminderRepository implements ReminderRepository {
                 .count()
                 .get(AggregateSource.SERVER));
         return (int) Math.min(result.getCount(), Integer.MAX_VALUE);
+    }
+
+    private static Reminder fromDocument(DocumentSnapshot doc) {
+        Long amountCents = doc.getLong(FIELD_AMOUNT_CENTS);
+        Long createdAt = doc.getLong(FIELD_CREATED_AT);
+        return new Reminder(doc.getId(),
+                doc.getString(FIELD_GROUP_ID), doc.getString(FIELD_GROUP_NAME),
+                doc.getString(FIELD_SENDER_ID), doc.getString(FIELD_SENDER_NAME),
+                doc.getString(FIELD_RECIPIENT_ID), amountCents != null ? amountCents : 0L,
+                createdAt != null ? createdAt : 0L, Boolean.TRUE.equals(doc.getBoolean(FIELD_READ)));
     }
 
     private static Map<String, Object> toMap(Reminder reminder) {
