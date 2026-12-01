@@ -17,7 +17,7 @@
     <!-- Shown only on lines where the member owes the user. -->
     <Button
         android:id="@+id/btn_remind"
-        style="@style/Widget.Material3.Button.TextButton"
+        style="@style/Widget.Material3.Button.OutlinedButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/action_remind"

@@ -26,6 +26,7 @@ public class ReminderService {
             "That person is not a member of this group.";
     private static final String ERROR_SELF = "You cannot send a reminder to yourself.";
     private static final String ERROR_NOTHING_OWED = "This member does not owe you money.";
+    private static final String ERROR_NO_USER = "You are not signed in.";
 
     private final ReminderRepository reminderRepository;
     private final GroupRepository groupRepository;
@@ -86,6 +87,21 @@ public class ReminderService {
                 System.currentTimeMillis(), false);
         reminderRepository.save(reminder);
         return reminder;
+    }
+
+    /**
+     * Counts the reminders the user has received and not yet read, across all of their groups.
+     * Shown as the badge on the reminders icon of the group list.
+     *
+     * @param userId the signed-in user
+     * @return the number of unread reminders, 0 when there are none
+     * @throws ValidationException if the user ID is missing
+     */
+    public int countUnreadReminders(String userId) {
+        if (isBlank(userId)) {
+            throw new ValidationException(ERROR_NO_USER);
+        }
+        return reminderRepository.countUnread(userId);
     }
 
     private static boolean isBlank(String value) {

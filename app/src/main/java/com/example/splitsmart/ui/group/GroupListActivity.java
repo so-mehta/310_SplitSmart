@@ -3,14 +3,17 @@ package com.example.splitsmart.ui.group;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -21,6 +24,9 @@ import com.example.splitsmart.R;
 import com.example.splitsmart.model.Group;
 import com.example.splitsmart.ui.auth.ProfileActivity;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.badge.BadgeDrawable;
+import com.google.android.material.badge.BadgeUtils;
+import com.google.android.material.badge.ExperimentalBadgeUtils;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
@@ -42,6 +48,8 @@ public class GroupListActivity extends AppCompatActivity {
     private View emptyView;
     private LinearProgressIndicator progress;
     private String userId;
+    private BadgeDrawable reminderBadge;
+    private MenuItem reminderMenuItem;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +67,10 @@ public class GroupListActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.inflateMenu(R.menu.menu_group_list);
         toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_reminders) {
+                showUnreadCount();
+                return true;
+            }
             if (item.getItemId() == R.id.action_profile) {
                 Intent intent = new Intent(this, ProfileActivity.class);
                 intent.putExtra(EXTRA_USER_ID, userId);
@@ -67,6 +79,8 @@ public class GroupListActivity extends AppCompatActivity {
             }
             return false;
         });
+
+        attachReminderBadge(toolbar);
 
         emptyView = findViewById(R.id.tv_empty);
         progress = findViewById(R.id.progress);
@@ -99,13 +113,52 @@ public class GroupListActivity extends AppCompatActivity {
         });
         viewModel.loading.observe(this, loading ->
                 progress.setVisibility(Boolean.TRUE.equals(loading) ? View.VISIBLE : View.INVISIBLE));
+        viewModel.unreadReminders.observe(this, this::renderReminderBadge);
     }
 
-    /** Reload every time the screen comes back (a group was created, edited or deleted). */
+    /**
+     * Reload every time the screen comes back (a group was created, edited or deleted, or
+     * a reminder may have arrived).
+     */
     @Override
     protected void onResume() {
         super.onResume();
         viewModel.load(userId);
+        viewModel.loadUnreadReminders(userId);
+    }
+
+    /** Puts a number badge on the reminders bell; hidden until there is something unread. */
+    @OptIn(markerClass = ExperimentalBadgeUtils.class)
+    private void attachReminderBadge(MaterialToolbar toolbar) {
+        reminderBadge = BadgeDrawable.create(this);
+        reminderBadge.setVisible(false);
+        BadgeUtils.attachBadgeDrawable(reminderBadge, toolbar, R.id.action_reminders);
+        reminderMenuItem = toolbar.getMenu().findItem(R.id.action_reminders);
+    }
+
+    /** Shows the unread count on the bell, or hides the badge at 0 or when it failed to load. */
+    private void renderReminderBadge(Integer count) {
+        boolean show = count != null && count > 0;
+        if (show) {
+            reminderBadge.setNumber(count);
+        }
+        reminderBadge.setVisible(show);
+        CharSequence description = show
+                ? getString(R.string.menu_reminders) + ", "
+                        + getResources().getQuantityString(R.plurals.reminders_unread, count, count)
+                : getString(R.string.menu_reminders);
+        MenuItemCompat.setContentDescription(reminderMenuItem, description);
+    }
+
+    /**
+     * Placeholder until the received-reminders screen exists: tells the user how many
+     * unread reminders they have. Replace with opening that screen.
+     */
+    private void showUnreadCount() {
+        Integer count = viewModel.unreadReminders.getValue();
+        showError(count == null
+                ? getString(R.string.error_generic)
+                : getResources().getQuantityString(R.plurals.reminders_unread, count, count));
     }
 
     /** Shows a service message (or the generic one) to the user. */

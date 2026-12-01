@@ -2,6 +2,8 @@ package com.example.splitsmart.repository.firebase;
 
 import com.example.splitsmart.model.Reminder;
 import com.example.splitsmart.repository.ReminderRepository;
+import com.google.firebase.firestore.AggregateQuerySnapshot;
+import com.google.firebase.firestore.AggregateSource;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -59,6 +61,17 @@ public class FirebaseReminderRepository implements ReminderRepository {
     @Override
     public List<Reminder> findByRecipient(String recipientId) {
         throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    /** Asks the server for the count only, so no reminder documents are downloaded. */
+    @Override
+    public int countUnread(String recipientId) {
+        AggregateQuerySnapshot result = FirebaseTasks.await(reminders
+                .whereEqualTo(FIELD_RECIPIENT_ID, recipientId)
+                .whereEqualTo(FIELD_READ, false)
+                .count()
+                .get(AggregateSource.SERVER));
+        return (int) Math.min(result.getCount(), Integer.MAX_VALUE);
     }
 
     private static Map<String, Object> toMap(Reminder reminder) {

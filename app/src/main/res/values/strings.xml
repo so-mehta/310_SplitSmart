@@ -63,9 +63,16 @@
     <string name="unknown_member">Unknown member</string>
 
     <!-- In-App Reminders: sending -->
-    <string name="action_remind">Remind</string>
+    <string name="action_remind">Send Reminder</string>
     <string name="remind_member">Remind %1$s</string>
     <string name="reminder_sent">Reminder sent to %1$s for %2$s</string>
+
+    <!-- In-App Reminders: displaying -->
+    <string name="menu_reminders">Reminders</string>
+    <plurals name="reminders_unread">
+        <item quantity="one">You have %d unread reminder</item>
+        <item quantity="other">You have %d unread reminders</item>
+    </plurals>
 
     <!-- Record settlement (SD6) -->
     <string name="title_record_settlement">Record settlement</string>

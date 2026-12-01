@@ -38,4 +38,12 @@ public interface ReminderRepository {
      * @return the reminders, newest first, or an empty list if there are none
      */
     List<Reminder> findByRecipient(String recipientId);
+
+    /**
+     * Counts the reminders sent to a user that are still unread, across all of their groups.
+     *
+     * @param recipientId the user who received the reminders
+     * @return the number of unread reminders, 0 if there are none
+     */
+    int countUnread(String recipientId);
 }
