@@ -18,10 +18,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.splitsmart.R;
+import com.example.splitsmart.model.Reminder;
 import com.example.splitsmart.service.BalanceSummary;
 import com.example.splitsmart.ui.common.MoneyFormatter;
 import com.example.splitsmart.ui.group.GroupDetailViewModel;
+import com.example.splitsmart.ui.reminder.SendReminderViewModel;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,11 +37,13 @@ import java.util.Map;
  * as "You owe Bob $11.00", or "Settled with Bob" at $0.00. "Settled up" shows only when the
  * user is the group's only member. Names come from the shared {@link GroupDetailViewModel}
  * (K12). When the group cannot be read (the user is not a member) the message is shown instead.
+ * Lines where a member owes the user have a Remind button that sends them a payment reminder.
  */
 public class BalanceFragment extends Fragment {
 
     private GroupDetailViewModel shared;
     private BalanceViewModel viewModel;
+    private SendReminderViewModel reminderViewModel;
     private BalanceAdapter adapter;
 
     private TextView messageView;
@@ -64,6 +69,7 @@ public class BalanceFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         shared = new ViewModelProvider(requireActivity()).get(GroupDetailViewModel.class);
         viewModel = new ViewModelProvider(this).get(BalanceViewModel.class);
+        reminderViewModel = new ViewModelProvider(this).get(SendReminderViewModel.class);
 
         messageView = view.findViewById(R.id.tv_message);
         contentGroup = view.findViewById(R.id.content_group);
@@ -73,7 +79,8 @@ public class BalanceFragment extends Fragment {
         recordButton = view.findViewById(R.id.btn_record_settlement);
         progress = view.findViewById(R.id.progress);
 
-        adapter = new BalanceAdapter();
+        adapter = new BalanceAdapter(memberId ->
+                reminderViewModel.send(shared.groupId(), shared.userId(), memberId));
         RecyclerView recycler = view.findViewById(R.id.recycler);
         recycler.setLayoutManager(new LinearLayoutManager(requireContext()));
         recycler.setAdapter(adapter);
@@ -100,6 +107,28 @@ public class BalanceFragment extends Fragment {
         });
         viewModel.loading.observe(getViewLifecycleOwner(), loading ->
                 progress.setVisibility(Boolean.TRUE.equals(loading) ? View.VISIBLE : View.INVISIBLE));
+
+        reminderViewModel.sent.observe(getViewLifecycleOwner(), this::showReminderSent);
+        reminderViewModel.error.observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                Snackbar.make(view, message, Snackbar.LENGTH_LONG).show();
+                reminderViewModel.resultShown();
+            }
+        });
+    }
+
+    private void showReminderSent(Reminder reminder) {
+        if (reminder == null) {
+            return;
+        }
+        Map<String, String> names = shared.memberNames.getValue();
+        String name = names != null ? names.get(reminder.getRecipientId()) : null;
+        if (name == null) {
+            name = getString(R.string.unknown_member);
+        }
+        Snackbar.make(requireView(), getString(R.string.reminder_sent, name,
+                MoneyFormatter.format(reminder.getAmountCents())), Snackbar.LENGTH_LONG).show();
+        reminderViewModel.resultShown();
     }
 
     /**
@@ -153,6 +182,7 @@ public class BalanceFragment extends Fragment {
         for (Map.Entry<String, Long> entry : balances.entrySet()) {
             long cents = entry.getValue();
             String name = names.get(entry.getKey());
+            boolean isMember = name != null;
             if (name == null) {
                 if (cents == 0) {
                     continue; // not a member and nothing owed: nothing to show
@@ -162,12 +192,13 @@ public class BalanceFragment extends Fragment {
             String money = MoneyFormatter.format(Math.abs(cents));
             if (cents > 0) {
                 lines.add(new Line(name, getString(R.string.balance_owes_you, name, money),
-                        ContextCompat.getColor(requireContext(), R.color.owed)));
+                        ContextCompat.getColor(requireContext(), R.color.owed),
+                        isMember ? entry.getKey() : null));
             } else if (cents < 0) {
                 lines.add(new Line(name, getString(R.string.balance_you_owe, name, money),
-                        ContextCompat.getColor(requireContext(), R.color.owe)));
+                        ContextCompat.getColor(requireContext(), R.color.owe), null));
             } else {
-                lines.add(new Line(name, getString(R.string.balance_settled, name), null));
+                lines.add(new Line(name, getString(R.string.balance_settled, name), null, null));
             }
         }
         Collections.sort(lines, (a, b) -> a.name.compareToIgnoreCase(b.name));
@@ -175,22 +206,36 @@ public class BalanceFragment extends Fragment {
         settledUpView.setVisibility(lines.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /** One display line: the member's name (for sorting), the text and its color (null = default). */
+    /**
+     * One display line: the member's name (for sorting), the text, its color (null = default)
+     * and the member to remind (null = no Remind button).
+     */
     private static class Line {
         final String name;
         final String text;
         final Integer color;
+        final String remindMemberId;
 
-        Line(String name, String text, Integer color) {
+        Line(String name, String text, Integer color, String remindMemberId) {
             this.name = name;
             this.text = text;
             this.color = color;
+            this.remindMemberId = remindMemberId;
         }
+    }
+
+    private interface RemindListener {
+        void onRemind(String memberId);
     }
 
     private static class BalanceAdapter extends RecyclerView.Adapter<BalanceAdapter.Holder> {
 
         private final List<Line> items = new ArrayList<>();
+        private final RemindListener remindListener;
+
+        BalanceAdapter(RemindListener remindListener) {
+            this.remindListener = remindListener;
+        }
 
         void submit(List<Line> lines) {
             items.clear();
@@ -215,6 +260,15 @@ public class BalanceFragment extends Fragment {
             } else {
                 holder.text.setTextColor(holder.defaultColors);
             }
+            if (line.remindMemberId != null) {
+                holder.remind.setVisibility(View.VISIBLE);
+                holder.remind.setContentDescription(holder.itemView.getContext()
+                        .getString(R.string.remind_member, line.name));
+                holder.remind.setOnClickListener(v -> remindListener.onRemind(line.remindMemberId));
+            } else {
+                holder.remind.setVisibility(View.GONE);
+                holder.remind.setOnClickListener(null);
+            }
         }
 
         @Override
@@ -224,11 +278,13 @@ public class BalanceFragment extends Fragment {
 
         static class Holder extends RecyclerView.ViewHolder {
             final TextView text;
+            final Button remind;
             final ColorStateList defaultColors;
 
             Holder(@NonNull View itemView) {
                 super(itemView);
                 text = itemView.findViewById(R.id.tv_balance_line);
+                remind = itemView.findViewById(R.id.btn_remind);
                 defaultColors = text.getTextColors();
             }
         }

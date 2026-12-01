@@ -4,10 +4,12 @@ import android.app.Application;
 
 import com.example.splitsmart.repository.ExpenseRepository;
 import com.example.splitsmart.repository.GroupRepository;
+import com.example.splitsmart.repository.ReminderRepository;
 import com.example.splitsmart.repository.SettlementRepository;
 import com.example.splitsmart.repository.UserRepository;
 import com.example.splitsmart.repository.firebase.FirebaseExpenseRepository;
 import com.example.splitsmart.repository.firebase.FirebaseGroupRepository;
+import com.example.splitsmart.repository.firebase.FirebaseReminderRepository;
 import com.example.splitsmart.repository.firebase.FirebaseSettlementRepository;
 import com.example.splitsmart.repository.firebase.FirebaseUserRepository;
 import com.example.splitsmart.service.AccountService;
@@ -16,6 +18,7 @@ import com.example.splitsmart.service.ExpenseService;
 import com.example.splitsmart.service.GroupService;
 import com.example.splitsmart.service.HistoryService;
 import com.example.splitsmart.service.InputValidator;
+import com.example.splitsmart.service.ReminderService;
 import com.example.splitsmart.service.SettlementService;
 import com.example.splitsmart.service.SplitCalculator;
 import com.example.splitsmart.service.SummaryService;
@@ -33,6 +36,7 @@ public class SplitSmartApp extends Application {
     private SettlementService settlementService;
     private HistoryService historyService;
     private SummaryService summaryService;
+    private ReminderService reminderService;
 
     @Override
     public void onCreate() {
@@ -42,6 +46,7 @@ public class SplitSmartApp extends Application {
         GroupRepository groupRepository = new FirebaseGroupRepository();
         ExpenseRepository expenseRepository = new FirebaseExpenseRepository();
         SettlementRepository settlementRepository = new FirebaseSettlementRepository();
+        ReminderRepository reminderRepository = new FirebaseReminderRepository();
 
         accountService = new AccountService(userRepository, new InputValidator());
         groupService = new GroupService(groupRepository, userRepository, expenseRepository,
@@ -51,6 +56,8 @@ public class SplitSmartApp extends Application {
         settlementService = new SettlementService(balanceService, settlementRepository);
         historyService = new HistoryService(expenseRepository, settlementRepository);
         summaryService = new SummaryService(expenseRepository);
+        reminderService = new ReminderService(reminderRepository, groupRepository, userRepository,
+                balanceService);
     }
 
     public AccountService getAccountService() {
@@ -79,5 +86,9 @@ public class SplitSmartApp extends Application {
 
     public SummaryService getSummaryService() {
         return summaryService;
+    }
+
+    public ReminderService getReminderService() {
+        return reminderService;
     }
 }

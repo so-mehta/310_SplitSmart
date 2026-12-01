@@ -6,6 +6,7 @@ rules_version = '2';
 //   groups/{groupId}           memberIds array, ownerId
 //   expenses/{expenseId}       groupId, creatorId
 //   settlements/{settlementId} groupId, creatorId, payerId
+//   reminders/{reminderId}     groupId, senderId, recipientId, read
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -85,6 +86,19 @@ service cloud.firestore {
       allow delete: if signedIn()
                     && (resource.data.creatorId == request.auth.uid
                         || isOwnerOf(resource.data.groupId));
+    }
+
+    match /reminders/{reminderId} {
+      // A member sends a reminder to another member of the same group. Rules cannot compute
+      // balances, so ReminderService checks that the recipient owes the sender.
+      allow create: if isMemberOf(request.resource.data.groupId)
+                    && request.resource.data.senderId == request.auth.uid
+                    && request.resource.data.recipientId != request.auth.uid
+                    && request.resource.data.recipientId
+                         in groupData(request.resource.data.groupId).memberIds
+                    && request.resource.data.amountCents > 0
+                    && request.resource.data.read == false;
+      // TODO(Somya): read and update rules for viewing reminders and marking them read.
     }
   }
 }
