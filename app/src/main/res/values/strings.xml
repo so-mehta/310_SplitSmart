@@ -84,4 +84,12 @@
 
     <!-- Expense screens -->
     <string name="title_expense_detail">Expense</string>
+    <!-- Christine: viewing received reminders -->
+    <string name="title_received_reminders">Received reminders</string>
+    <string name="reminders_refresh">Refresh</string>
+    <string name="reminders_empty">No reminders received yet.</string>
+    <string name="reminders_loading">Loading reminders…</string>
+    <string name="reminders_load_error">Could not load reminders. Check your connection and tap Refresh to try again.</string>
+    <string name="reminders_sign_in">Sign in to view your received reminders.</string>
+    <string name="reminders_back">Back to groups</string>
 </resources>

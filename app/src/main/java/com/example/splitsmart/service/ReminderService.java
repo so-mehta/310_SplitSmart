@@ -9,12 +9,16 @@ import com.example.splitsmart.repository.GroupRepository;
 import com.example.splitsmart.repository.ReminderRepository;
 import com.example.splitsmart.repository.UserRepository;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 /**
- * Sends payment reminders between group members (In-App Reminders).
+ * Sends payment reminders and retrieves received reminders (In-App Reminders).
  * Repository-backed methods must not run on the main thread.
  *
- * <p>Methods for viewing received reminders and marking them read or unread belong here too;
- * they can use {@link ReminderRepository#findByRecipient} and {@link ReminderRepository#update}.
+ * <p>Read/unread actions can be added using {@link ReminderRepository#update}; viewing an
+ * inbox does not change read state.
  */
 public class ReminderService {
 
@@ -102,6 +106,26 @@ public class ReminderService {
             throw new ValidationException(ERROR_NO_USER);
         }
         return reminderRepository.countUnread(userId);
+    }
+
+    /**
+     * Returns this recipient's inbox across groups, newest first, without changing read state.
+     * The screen obtains userId from AccountService rather than trusting an Intent extra.
+     */
+    public List<Reminder> getReceivedReminders(String userId) {
+        if (isBlank(userId)) {
+            throw new ValidationException(ERROR_NO_USER);
+        }
+        List<Reminder> received = new ArrayList<>();
+        for (Reminder reminder : reminderRepository.findByRecipient(userId)) {
+            // Defense in depth: never display another recipient's record.
+            if (userId.equals(reminder.getRecipientId())) {
+                received.add(reminder);
+            }
+        }
+        received.sort(Comparator.comparingLong(Reminder::getCreatedAtMillis).reversed()
+                .thenComparing(Reminder::getReminderId));
+        return received;
     }
 
     private static boolean isBlank(String value) {
