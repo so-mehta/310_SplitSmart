@@ -59,6 +59,9 @@
             android:name=".ui.balance.RecordSettlementActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.reminder.ReceivedRemindersActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

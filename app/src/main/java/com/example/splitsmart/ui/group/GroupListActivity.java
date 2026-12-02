@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.splitsmart.R;
 import com.example.splitsmart.model.Group;
 import com.example.splitsmart.ui.auth.ProfileActivity;
+import com.example.splitsmart.ui.reminder.ReceivedRemindersActivity;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.badge.BadgeUtils;
@@ -68,7 +69,7 @@ public class GroupListActivity extends AppCompatActivity {
         toolbar.inflateMenu(R.menu.menu_group_list);
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_reminders) {
-                showUnreadCount();
+                startActivity(new Intent(this, ReceivedRemindersActivity.class));
                 return true;
             }
             if (item.getItemId() == R.id.action_profile) {
@@ -148,17 +149,6 @@ public class GroupListActivity extends AppCompatActivity {
                         + getResources().getQuantityString(R.plurals.reminders_unread, count, count)
                 : getString(R.string.menu_reminders);
         MenuItemCompat.setContentDescription(reminderMenuItem, description);
-    }
-
-    /**
-     * Placeholder until the received-reminders screen exists: tells the user how many
-     * unread reminders they have. Replace with opening that screen.
-     */
-    private void showUnreadCount() {
-        Integer count = viewModel.unreadReminders.getValue();
-        showError(count == null
-                ? getString(R.string.error_generic)
-                : getResources().getQuantityString(R.plurals.reminders_unread, count, count));
     }
 
     /** Shows a service message (or the generic one) to the user. */
