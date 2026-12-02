@@ -17,8 +17,8 @@ import java.util.List;
  * Sends payment reminders and retrieves received reminders (In-App Reminders).
  * Repository-backed methods must not run on the main thread.
  *
- * <p>Read/unread actions can be added using {@link ReminderRepository#update}; viewing an
- * inbox does not change read state.
+ * <p>Viewing an inbox does not change read state; the recipient marks each reminder read or
+ * unread with {@link #setReminderRead}.
  */
 public class ReminderService {
 
@@ -31,6 +31,10 @@ public class ReminderService {
     private static final String ERROR_SELF = "You cannot send a reminder to yourself.";
     private static final String ERROR_NOTHING_OWED = "This member does not owe you money.";
     private static final String ERROR_NO_USER = "You are not signed in.";
+    private static final String ERROR_NO_REMINDER_ID = "Choose a reminder.";
+    private static final String ERROR_NO_REMINDER = "This reminder no longer exists.";
+    private static final String ERROR_NOT_RECIPIENT =
+            "You can only mark reminders that were sent to you.";
 
     private final ReminderRepository reminderRepository;
     private final GroupRepository groupRepository;
@@ -126,6 +130,50 @@ public class ReminderService {
         received.sort(Comparator.comparingLong(Reminder::getCreatedAtMillis).reversed()
                 .thenComparing(Reminder::getReminderId));
         return received;
+    }
+
+    /**
+     * Marks a received reminder read or unread (Simra). Only the reminder's recipient may change
+     * it, and only the read flag is written, so the sender, amount, group and date stay as sent.
+     * Setting the state it already has does nothing and makes no write.
+     *
+     * @param userId the signed-in user (must be the reminder's recipient)
+     * @param reminderId the reminder to change
+     * @param read true to mark it read, false to mark it unread
+     * @return the reminder with its new read state
+     * @throws ValidationException if an ID is missing or the reminder does not exist
+     * @throws PermissionException if the reminder was sent to someone else
+     */
+    public Reminder setReminderRead(String userId, String reminderId, boolean read) {
+        if (isBlank(userId)) {
+            throw new ValidationException(ERROR_NO_USER);
+        }
+        if (isBlank(reminderId)) {
+            throw new ValidationException(ERROR_NO_REMINDER_ID);
+        }
+        Reminder reminder = reminderRepository.findById(reminderId);
+        if (reminder == null) {
+            throw new ValidationException(ERROR_NO_REMINDER);
+        }
+        if (!userId.equals(reminder.getRecipientId())) {
+            throw new PermissionException(ERROR_NOT_RECIPIENT);
+        }
+        if (reminder.isRead() == read) {
+            return reminder;
+        }
+        reminder.setRead(read);
+        reminderRepository.update(reminder);
+        return reminder;
+    }
+
+    /** Marks a received reminder read. See {@link #setReminderRead}. */
+    public Reminder markAsRead(String userId, String reminderId) {
+        return setReminderRead(userId, reminderId, true);
+    }
+
+    /** Marks a received reminder unread. See {@link #setReminderRead}. */
+    public Reminder markAsUnread(String userId, String reminderId) {
+        return setReminderRead(userId, reminderId, false);
     }
 
     private static boolean isBlank(String value) {

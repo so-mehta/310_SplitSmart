@@ -92,4 +92,10 @@
     <string name="reminders_load_error">Could not load reminders. Check your connection and tap Refresh to try again.</string>
     <string name="reminders_sign_in">Sign in to view your received reminders.</string>
     <string name="reminders_back">Back to groups</string>
+    <!-- Simra: marking reminders read or unread -->
+    <string name="reminder_mark_read">Mark as read</string>
+    <string name="reminder_mark_unread">Mark as unread</string>
+    <string name="reminder_marked_read">Marked as read</string>
+    <string name="reminder_marked_unread">Marked as unread</string>
+    <string name="reminder_mark_error">Could not update the reminder. Check your connection and try again.</string>
 </resources>
